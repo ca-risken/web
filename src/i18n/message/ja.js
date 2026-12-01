@@ -29,20 +29,6 @@ const ja = {
 
     workLocation: '推定した修正箇所',
     workTypes: {
-      os_update: 'OS関連パッケージの更新',
-      app_dependency_update: 'アプリの依存ライブラリの更新',
-      library_update: 'ライブラリの更新',
-
-      vulnerability: '脆弱性の対策確認',
-      public_access: '公開アクセスの見直し',
-      admin_permissions: '管理者権限の見直し',
-      unused_permissions: '未使用権限の見直し',
-      key_rotation: 'キーのローテーション',
-
-      access_policy: 'アクセスポリシーの見直し',
-      threat: '脅威の調査・対処',
-      security_setting: 'セキュリティ設定の見直し',
-      permissions: '権限の見直し',
       app: 'アプリの依存ライブラリの更新',
       os: 'OS関連パッケージの更新',
       location: 'ライブラリの更新',
