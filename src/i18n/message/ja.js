@@ -52,7 +52,7 @@ const ja = {
     fixedPackage: '修正版パッケージ / バージョン',
     assets: 'アセット別表示',
     scope:
-      '現在はSCCの脆弱性Findingのみ対応しています。各種データソースにも順次対応予定です。',
+      'GoogleのSCC・Asset Inventory・CloudSploitとAWSのAccess Analyzer・GuardDuty・CloudSploit・Admin Checkerに対応しています。',
     type: 'アセット種別',
     name: 'アセット名',
     project: 'プロジェクトID',

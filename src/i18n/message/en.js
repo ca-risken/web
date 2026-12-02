@@ -53,7 +53,7 @@ const en = {
     fixedPackage: 'Fixed package / version',
     assets: 'Asset view',
     scope:
-      'Currently supports SCC vulnerability findings only. Support for other data sources is planned.',
+      'Supports Google SCC, Asset Inventory, CloudSploit and AWS Access Analyzer, GuardDuty, CloudSploit, Admin Checker.',
     type: 'Asset type',
     name: 'Asset name',
     project: 'Project ID',
