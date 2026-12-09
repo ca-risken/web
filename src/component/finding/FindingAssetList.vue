@@ -205,6 +205,7 @@
               :asset="item.raw"
               :packages="details[item.raw.rowKey]?.packages || []"
               :load-details="loadDetails"
+              :load-packages="loadPackages"
               :actions="actions"
               :score-color="scoreColor"
               :format-score="formatScore"

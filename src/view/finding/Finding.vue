@@ -872,7 +872,7 @@ export default {
     async loadAssets(options) {
       return this.loadAssetPage(options, null)
     },
-    async loadAssetPackages(asset, page) {
+    async loadAssetPackages(asset, page, packageKey = null) {
       const list = await this.loadAssetPage(
         {
           page,
@@ -880,7 +880,8 @@ export default {
           sortBy: [{ key: 'finding_id', order: 'asc' }],
         },
         asset,
-        true
+        true,
+        packageKey
       )
       return { packages: list.packages || [], total: list.total || 0 }
     },
