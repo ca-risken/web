@@ -1,15 +1,20 @@
 <template>
   <div class="work-list">
-    <details v-for="work in workGroups" :key="work.key" class="work-group">
+    <details
+      v-for="work in workGroups"
+      :key="work.key"
+      class="work-group"
+      @toggle="toggleWork($event, work)"
+    >
       <summary class="work-heading">
         <span class="work-icon"
           ><v-icon size="20" aria-hidden="true">{{
             {
-              app: 'mdi-code-braces',
-              os: 'mdi-server',
-              location: 'mdi-package-variant-closed',
-              unknown: 'mdi-help-circle-outline',
-            }[work.type]
+              app_dependency_update: 'mdi-code-braces',
+              os_update: 'mdi-server',
+              library_update: 'mdi-package-variant-closed',
+              review: 'mdi-help-circle-outline',
+            }[work.type] || 'mdi-wrench'
           }}</v-icon></span
         >
         <span class="work-title">{{
@@ -21,14 +26,32 @@
         <v-icon class="expand-icon" size="small">mdi-chevron-down</v-icon>
       </summary>
       <div class="work-content">
-        <p
-          v-if="work.type === 'os' && work.location"
-          class="text-caption px-4 py-2 mb-0 wrap"
+        <div class="text-caption text-medium-emphasis py-2">
+          <div v-for="source in work.sources" :key="source">
+            {{ sourceName(source) }}
+          </div>
+        </div>
+        <v-progress-linear v-if="breakdowns[work.key]?.loading" indeterminate />
+        <v-alert
+          v-if="breakdowns[work.key]?.error"
+          type="error"
+          variant="tonal"
         >
-          {{ work.location }}
-        </p>
-        <v-table density="comfortable" class="package-table">
-          <thead>
+          {{ $t('assetView.error') }}
+          <v-btn variant="text" @click="loadWork(work)">{{
+            $t('assetView.retry')
+          }}</v-btn>
+        </v-alert>
+        <v-table
+          v-if="
+            breakdowns[work.key] &&
+            !breakdowns[work.key].loading &&
+            !breakdowns[work.key].error
+          "
+          density="comfortable"
+          class="package-table"
+        >
+          <thead v-if="work.needsPackages">
             <tr>
               <th>{{ $t('assetView.packageName') }}</th>
               <th>{{ $t('assetView.packageType') }}</th>
@@ -42,6 +65,7 @@
           <tbody>
             <template v-for="group in work.packages" :key="group.package_key">
               <tr
+                v-if="work.needsPackages"
                 :class="{
                   'package-selected': expandedPackages[group.package_key],
                 }"
@@ -51,7 +75,7 @@
                     group.package_name || $t('assetView.unknownPackage')
                   }}</span>
                   <div
-                    v-if="work.type === 'location'"
+                    v-if="group.work_type === 'location'"
                     class="text-caption text-medium-emphasis wrap"
                   >
                     {{ group.work_location }}
@@ -59,6 +83,9 @@
                 </td>
                 <td class="text-medium-emphasis">
                   {{ group.package_type || '—' }}
+                  <div v-if="group.platform" class="text-caption wrap">
+                    {{ group.platform }}
+                  </div>
                 </td>
                 <td class="version-cell">
                   <div
@@ -317,6 +344,32 @@
             </template>
           </tbody>
         </v-table>
+        <div
+          v-if="breakdowns[work.key]?.total > 20"
+          class="d-flex justify-end align-center mt-2"
+        >
+          <v-btn
+            variant="text"
+            :disabled="
+              breakdowns[work.key].page <= 1 || breakdowns[work.key].loading
+            "
+            @click="loadWork(work, breakdowns[work.key].page - 1)"
+            >{{ $t('assetView.previous') }}</v-btn
+          >
+          <span
+            >{{ breakdowns[work.key].page }} /
+            {{ Math.ceil(breakdowns[work.key].total / 20) }}</span
+          >
+          <v-btn
+            variant="text"
+            :disabled="
+              breakdowns[work.key].page * 20 >= breakdowns[work.key].total ||
+              breakdowns[work.key].loading
+            "
+            @click="loadWork(work, breakdowns[work.key].page + 1)"
+            >{{ $t('assetView.next') }}</v-btn
+          >
+        </div>
       </div>
     </details>
   </div>
@@ -327,6 +380,7 @@ export default {
     asset: { type: Object, required: true },
     packages: { type: Array, required: true },
     loadDetails: { type: Function, required: true },
+    loadPackages: { type: Function, required: true },
     actions: { type: Function, required: true },
     scoreColor: { type: Function, required: true },
     formatScore: { type: Function, required: true },
@@ -335,33 +389,74 @@ export default {
   },
   computed: {
     workGroups() {
-      const groups = new Map()
-      for (const pkg of this.packages) {
-        const type = ['app', 'os', 'location'].includes(pkg.work_type)
-          ? pkg.work_type
-          : 'unknown'
-        const location = type === 'location' ? '' : pkg.work_location || ''
-        const key = JSON.stringify([type, location])
-        if (!groups.has(key))
-          groups.set(key, {
-            key,
-            type,
-            location,
-            count: 0,
-            packages: [],
-          })
-        const group = groups.get(key)
-        group.count += Number(pkg.finding_count || 0)
-        group.packages.push(pkg)
-      }
-      return [...groups.values()]
+      return this.packages.map((pkg) => ({
+        key: pkg.package_key,
+        type: pkg.work_type || 'review',
+        location: '',
+        count: Number(pkg.finding_count || 0),
+        sources: pkg.data_sources || [],
+        needsPackages:
+          ['app_dependency_update', 'os_update', 'library_update'].includes(
+            pkg.work_type
+          ) ||
+          (pkg.work_type === 'review' &&
+            (pkg.data_sources || []).includes('google:scc')),
+        packages: this.breakdowns[pkg.package_key]?.packages || [],
+      }))
     },
   },
-  data: () => ({ entries: {}, expandedPackages: {}, alive: true }),
+  data: () => ({
+    entries: {},
+    breakdowns: {},
+    expandedPackages: {},
+    alive: true,
+  }),
   beforeUnmount() {
     this.alive = false
   },
   methods: {
+    sourceName(source) {
+      return (
+        {
+          'aws:access-analyzer': 'AWS Access Analyzer',
+          'aws:guard-duty': 'Amazon GuardDuty',
+          'aws:cloudsploit': 'AWS CloudSploit',
+          'aws:admin-checker': 'AWS Admin Checker',
+          'google:scc': 'Google Cloud Security Command Center',
+          'google:asset': 'Google Cloud Asset',
+          'google:cloudsploit': 'CloudSploit (Google Cloud)',
+        }[source] || source
+      )
+    },
+    toggleWork(event, work) {
+      if (event.target.open && !this.breakdowns[work.key]) this.loadWork(work)
+    },
+    async loadWork(work, page = 1) {
+      this.breakdowns[work.key] = {
+        loading: true,
+        error: false,
+        packages: [],
+        total: 0,
+        page,
+      }
+      const entry = this.breakdowns[work.key]
+      try {
+        if (!work.needsPackages) {
+          const group = { package_key: work.key, finding_count: work.count }
+          Object.assign(entry, { loading: false, packages: [group], total: 1 })
+          this.expandedPackages[work.key] = true
+          await this.load(group, 1)
+          return
+        }
+        const result = await this.loadPackages(this.asset, page, work.key)
+        if (this.alive && this.breakdowns[work.key] === entry)
+          Object.assign(entry, result)
+      } catch {
+        entry.error = true
+      } finally {
+        entry.loading = false
+      }
+    },
     fixedVersions(group) {
       const versions = new Map()
       for (const version of group.versions || []) {

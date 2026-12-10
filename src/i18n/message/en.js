@@ -30,6 +30,17 @@ const en = {
 
     workLocation: 'Inferred change location',
     workTypes: {
+      app_dependency_update: 'Update application dependencies',
+      os_update: 'Update OS',
+      library_update: 'Update libraries and runtimes',
+      access_policy: 'Review access policies',
+      public_access: 'Review public access',
+      admin_permissions: 'Review administrator permissions',
+      unused_permissions: 'Review unused permissions',
+      threat: 'Investigate threats',
+      key_rotation: 'Rotate keys',
+      review: 'Review required',
+
       app: 'Application dependency update candidates',
       os: 'OS package update candidates',
       location: 'Library update candidates',
