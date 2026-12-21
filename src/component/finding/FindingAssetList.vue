@@ -166,82 +166,151 @@
       <template v-slot:expanded-row="{ columns, item }">
         <tr class="asset-detail-row">
           <td :colspan="columns.length" class="asset-detail-cell">
-            <div class="candidate-heading">
-              <v-icon size="20" color="primary" aria-hidden="true"
-                >mdi-wrench-outline</v-icon
-              >
-              <h3>{{ $t('assetView.remediationCandidates') }}</h3>
-              <span
-                v-if="
-                  details[item.raw.rowKey] &&
-                  !details[item.raw.rowKey].loading &&
-                  !details[item.raw.rowKey].error
+            <template v-if="hasSCC(item.raw)">
+              <div class="candidate-heading">
+                <v-icon size="20" color="primary" aria-hidden="true"
+                  >mdi-wrench-outline</v-icon
+                >
+                <h3>{{ $t('assetView.remediationCandidates') }}</h3>
+                <span
+                  v-if="
+                    details[item.raw.rowKey] &&
+                    !details[item.raw.rowKey].loading &&
+                    !details[item.raw.rowKey].error
+                  "
+                  class="candidate-total"
+                  >{{
+                    $t('assetView.categoryCount', {
+                      count: details[item.raw.rowKey].total,
+                    })
+                  }}</span
+                >
+              </div>
+              <v-progress-linear
+                v-if="details[item.raw.rowKey]?.loading"
+                indeterminate
+              />
+              <v-alert v-if="details[item.raw.rowKey]?.error" type="error">
+                {{ $t('assetView.error') }}
+                <v-btn variant="text" @click="loadDetail(item.raw, 1)">{{
+                  $t('assetView.retry')
+                }}</v-btn>
+              </v-alert>
+              <finding-package-list
+                :key="
+                  JSON.stringify([
+                    item.raw.rowKey,
+                    details[item.raw.rowKey]?.page,
+                  ])
                 "
-                class="candidate-total"
-                >{{
-                  $t('assetView.categoryCount', {
-                    count: details[item.raw.rowKey].total,
-                  })
-                }}</span
+                :asset="item.raw"
+                :packages="details[item.raw.rowKey]?.packages || []"
+                :load-details="loadDetails"
+                :load-packages="loadPackages"
+                :actions="actions"
+                :score-color="scoreColor"
+                :format-score="formatScore"
+                :status-color="statusColor"
+                :vulnerability="vulnerability"
+              />
+              <div
+                v-if="details[item.raw.rowKey]?.total > 20"
+                class="d-flex justify-end align-center mt-2"
               >
-            </div>
-            <v-progress-linear
-              v-if="details[item.raw.rowKey]?.loading"
-              indeterminate
-            />
-            <v-alert v-if="details[item.raw.rowKey]?.error" type="error">
-              {{ $t('assetView.error') }}
-              <v-btn variant="text" @click="loadDetail(item.raw, 1)">{{
-                $t('assetView.retry')
-              }}</v-btn>
-            </v-alert>
-            <finding-package-list
-              :key="
-                JSON.stringify([
-                  item.raw.rowKey,
-                  details[item.raw.rowKey]?.page,
-                ])
-              "
-              :asset="item.raw"
-              :packages="details[item.raw.rowKey]?.packages || []"
-              :load-details="loadDetails"
-              :load-packages="loadPackages"
-              :actions="actions"
-              :score-color="scoreColor"
-              :format-score="formatScore"
-              :status-color="statusColor"
-              :vulnerability="vulnerability"
-            />
-            <div
-              v-if="details[item.raw.rowKey]?.total > 20"
-              class="d-flex justify-end align-center mt-2"
-            >
-              <v-btn
-                variant="text"
-                :disabled="
-                  details[item.raw.rowKey].page <= 1 ||
-                  details[item.raw.rowKey].loading
-                "
-                @click="loadDetail(item.raw, details[item.raw.rowKey].page - 1)"
-                >{{ $t('assetView.previous') }}</v-btn
+                <v-btn
+                  variant="text"
+                  :disabled="
+                    details[item.raw.rowKey].page <= 1 ||
+                    details[item.raw.rowKey].loading
+                  "
+                  @click="
+                    loadDetail(item.raw, details[item.raw.rowKey].page - 1)
+                  "
+                  >{{ $t('assetView.previous') }}</v-btn
+                >
+                <span
+                  >{{ details[item.raw.rowKey].page }} /
+                  {{
+                    Math.max(1, Math.ceil(details[item.raw.rowKey].total / 20))
+                  }}</span
+                >
+                <v-btn
+                  variant="text"
+                  :disabled="
+                    details[item.raw.rowKey].page * 20 >=
+                      details[item.raw.rowKey].total ||
+                    details[item.raw.rowKey].loading
+                  "
+                  @click="
+                    loadDetail(item.raw, details[item.raw.rowKey].page + 1)
+                  "
+                  >{{ $t('assetView.next') }}</v-btn
+                >
+              </div>
+            </template>
+            <template v-if="hasDirectFindings(item.raw)">
+              <v-progress-linear
+                v-if="directDetails[item.raw.rowKey]?.loading"
+                indeterminate
+              />
+              <v-alert
+                v-if="directDetails[item.raw.rowKey]?.error"
+                type="error"
               >
-              <span
-                >{{ details[item.raw.rowKey].page }} /
-                {{
-                  Math.max(1, Math.ceil(details[item.raw.rowKey].total / 20))
-                }}</span
+                {{ $t('assetView.error') }}
+                <v-btn variant="text" @click="loadFindings(item.raw, 1)">{{
+                  $t('assetView.retry')
+                }}</v-btn>
+              </v-alert>
+              <finding-table
+                :items="directDetails[item.raw.rowKey]?.items || []"
+                :actions="actions"
+                :score-color="scoreColor"
+                :format-score="formatScore"
+                :status-color="statusColor"
+                :vulnerability="vulnerability"
+              />
+              <div
+                v-if="directDetails[item.raw.rowKey]?.total > 20"
+                class="d-flex justify-end align-center mt-2"
               >
-              <v-btn
-                variant="text"
-                :disabled="
-                  details[item.raw.rowKey].page * 20 >=
-                    details[item.raw.rowKey].total ||
-                  details[item.raw.rowKey].loading
-                "
-                @click="loadDetail(item.raw, details[item.raw.rowKey].page + 1)"
-                >{{ $t('assetView.next') }}</v-btn
-              >
-            </div>
+                <v-btn
+                  variant="text"
+                  :disabled="
+                    directDetails[item.raw.rowKey].page <= 1 ||
+                    directDetails[item.raw.rowKey].loading
+                  "
+                  @click="
+                    loadFindings(
+                      item.raw,
+                      directDetails[item.raw.rowKey].page - 1
+                    )
+                  "
+                  >{{ $t('assetView.previous') }}</v-btn
+                >
+                <span
+                  >{{ directDetails[item.raw.rowKey].page }} /
+                  {{
+                    Math.ceil(directDetails[item.raw.rowKey].total / 20)
+                  }}</span
+                >
+                <v-btn
+                  variant="text"
+                  :disabled="
+                    directDetails[item.raw.rowKey].page * 20 >=
+                      directDetails[item.raw.rowKey].total ||
+                    directDetails[item.raw.rowKey].loading
+                  "
+                  @click="
+                    loadFindings(
+                      item.raw,
+                      directDetails[item.raw.rowKey].page + 1
+                    )
+                  "
+                  >{{ $t('assetView.next') }}</v-btn
+                >
+              </div>
+            </template>
           </td>
         </tr>
       </template>
@@ -252,10 +321,16 @@
 <script>
 import { mergeProps } from 'vue'
 import FindingPackageList from './FindingPackageList.vue'
+import FindingTable from './FindingTable.vue'
 import BottomSnackBar from '@/component/widget/snackbar/BottomSnackBar.vue'
 import { VDataTableServer } from 'vuetify/labs/VDataTable'
 export default {
-  components: { VDataTableServer, BottomSnackBar, FindingPackageList },
+  components: {
+    VDataTableServer,
+    BottomSnackBar,
+    FindingPackageList,
+    FindingTable,
+  },
   props: {
     scoreColor: { type: Function, required: true },
     dataSourceIcon: { type: Function, required: true },
@@ -280,6 +355,7 @@ export default {
     loading: false,
     error: false,
     details: {},
+    directDetails: {},
     expanded: [],
     fullNames: {},
     sequence: 0,
@@ -318,6 +394,38 @@ export default {
     this.sequence++
   },
   methods: {
+    hasSCC(asset) {
+      return (asset.data_sources || []).includes('google:scc')
+    },
+    hasDirectFindings(asset) {
+      return (asset.data_sources || []).some(
+        (source) => source !== 'google:scc'
+      )
+    },
+    async loadFindings(asset, page) {
+      const sequence = this.sequence
+      this.directDetails[asset.rowKey] = {
+        loading: true,
+        error: false,
+        items: [],
+        total: 0,
+        page,
+      }
+      const entry = this.directDetails[asset.rowKey]
+      try {
+        const result = await this.loadDetails(asset, page, null)
+        if (
+          this.alive &&
+          sequence === this.sequence &&
+          this.directDetails[asset.rowKey] === entry
+        )
+          Object.assign(entry, result)
+      } catch {
+        entry.error = true
+      } finally {
+        entry.loading = false
+      }
+    },
     mergeProps,
     sourceIcons(sources = []) {
       const icons = new Map()
@@ -401,6 +509,7 @@ export default {
       this.totalFindingCount = null
       this.assets = []
       this.details = {}
+      this.directDetails = {}
       this.expanded = []
       this.fullNames = {}
       try {
@@ -421,7 +530,10 @@ export default {
     expand(keys) {
       for (const key of keys) {
         const asset = this.assets.find((a) => a.rowKey === key)
-        if (asset && !this.details[key]) this.loadDetail(asset, 1)
+        if (!asset) continue
+        if (this.hasSCC(asset) && !this.details[key]) this.loadDetail(asset, 1)
+        if (this.hasDirectFindings(asset) && !this.directDetails[key])
+          this.loadFindings(asset, 1)
       }
     },
     async loadDetail(asset, page) {

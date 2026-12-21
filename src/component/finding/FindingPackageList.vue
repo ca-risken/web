@@ -148,159 +148,14 @@
                         $t('assetView.retry')
                       }}</v-btn></v-alert
                     >
-                    <v-table
-                      v-if="entries[group.package_key]?.items.length"
-                      density="comfortable"
-                      class="finding-table"
-                    >
-                      <thead>
-                        <tr>
-                          <th>ID</th>
-                          <th class="text-center">
-                            {{ $t('assetView.status') }}
-                          </th>
-                          <th class="text-center">
-                            {{ $t('assetView.findingScore') }}
-                          </th>
-                          <th>{{ $t('assetView.findingDescription') }}</th>
-                          <th class="expand-column">
-                            <span class="sr-only">{{
-                              $t('assetView.actions')
-                            }}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr
-                          v-for="finding in entries[group.package_key]?.items ||
-                          []"
-                          :key="finding.finding_id"
-                          class="finding-row"
-                          tabindex="0"
-                          :aria-label="
-                            $t('assetView.showAISummary', {
-                              description:
-                                finding.description || finding.finding_id,
-                            })
-                          "
-                          @click="
-                            actions({ value: finding })[0].click({
-                              value: finding,
-                            })
-                          "
-                          @keydown.enter.self="
-                            actions({ value: finding })[0].click({
-                              value: finding,
-                            })
-                          "
-                          @keydown.space.self.prevent="
-                            actions({ value: finding })[0].click({
-                              value: finding,
-                            })
-                          "
-                        >
-                          <td>
-                            <v-btn
-                              variant="text"
-                              size="small"
-                              class="finding-id px-0"
-                              @click.stop="
-                                actions({ value: finding })[0].click({
-                                  value: finding,
-                                })
-                              "
-                              >{{ finding.finding_id }}</v-btn
-                            >
-                          </td>
-                          <td class="text-center">
-                            <v-icon
-                              :color="statusColor(finding.status)"
-                              :aria-label="finding.status"
-                              role="img"
-                              >mdi-check-circle</v-icon
-                            >
-                          </td>
-                          <td class="text-center">
-                            <v-chip
-                              size="small"
-                              variant="flat"
-                              :color="scoreColor(finding.score || 0)"
-                              >{{ formatScore(finding.score || 0) }}</v-chip
-                            >
-                          </td>
-                          <td class="finding-description">
-                            <button
-                              type="button"
-                              class="finding-description-link wrap"
-                              :aria-label="
-                                $t('assetView.showAISummary', {
-                                  description:
-                                    finding.description || finding.finding_id,
-                                })
-                              "
-                              @click.stop="
-                                actions({ value: finding })[0].click({
-                                  value: finding,
-                                })
-                              "
-                            >
-                              {{ finding.description || finding.finding_id }}
-                            </button>
-                            <div
-                              class="text-caption text-medium-emphasis wrap"
-                              v-for="line in vulnerability(finding.data).slice(
-                                0,
-                                1
-                              )"
-                              :key="line"
-                            >
-                              {{ line }}
-                            </div>
-                            <details
-                              v-if="vulnerability(finding.data, true).length"
-                              class="finding-locations text-caption mt-1"
-                              @click.stop
-                            >
-                              <summary>{{ $t('assetView.locations') }}</summary>
-                              <div
-                                v-for="line in vulnerability(
-                                  finding.data,
-                                  true
-                                )"
-                                :key="line"
-                                class="wrap mt-1"
-                              >
-                                {{ line }}
-                              </div>
-                            </details>
-                          </td>
-                          <td @click.stop>
-                            <v-menu
-                              ><template v-slot:activator="{ props }"
-                                ><v-btn
-                                  v-bind="props"
-                                  icon="mdi-dots-vertical"
-                                  variant="text"
-                                  size="small"
-                                  :aria-label="
-                                    $t('assetView.actions')
-                                  " /></template
-                              ><v-list density="compact"
-                                ><v-list-item
-                                  v-for="action in actions({ value: finding })"
-                                  :key="action.text"
-                                  :prepend-icon="action.icon"
-                                  @click="action.click({ value: finding })"
-                                  ><v-list-item-title>{{
-                                    $t(`action['${action.text}']`)
-                                  }}</v-list-item-title></v-list-item
-                                ></v-list
-                              ></v-menu
-                            >
-                          </td>
-                        </tr>
-                      </tbody>
-                    </v-table>
+                    <finding-table
+                      :items="entries[group.package_key]?.items || []"
+                      :actions="actions"
+                      :score-color="scoreColor"
+                      :format-score="formatScore"
+                      :status-color="statusColor"
+                      :vulnerability="vulnerability"
+                    />
                     <div
                       v-if="entries[group.package_key]?.total > 20"
                       class="d-flex justify-end align-center mt-2"
@@ -375,7 +230,9 @@
   </div>
 </template>
 <script>
+import FindingTable from './FindingTable.vue'
 export default {
+  components: { FindingTable },
   props: {
     asset: { type: Object, required: true },
     packages: { type: Array, required: true },
