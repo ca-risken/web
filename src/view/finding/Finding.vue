@@ -881,7 +881,8 @@ export default {
         },
         asset,
         true,
-        packageKey
+        packageKey,
+        ['google:scc']
       )
       return { packages: list.packages || [], total: list.total || 0 }
     },
@@ -895,7 +896,12 @@ export default {
         },
         asset,
         false,
+        packageKey,
         packageKey
+          ? ['google:scc']
+          : (asset.data_sources || []).filter(
+              (source) => source !== 'google:scc'
+            )
       )
       if (scope !== this.assetScope) return { items: [], total: 0 }
       const items = this.isOrganizationMode
@@ -907,7 +913,8 @@ export default {
       options,
       asset,
       packageView = false,
-      packageKey = null
+      packageKey = null,
+      sources = null
     ) {
       const params = new URLSearchParams(this.getSearchCondition(false))
       params.set('offset', (options.page - 1) * options.itemsPerPage)
@@ -917,6 +924,15 @@ export default {
       params.set('asset_view', asset ? 'false' : 'true')
       if (packageView) params.set('package_view', 'true')
       if (packageKey) params.set('package_key', packageKey)
+      if (sources) {
+        const selected = params.get('data_source')?.split(',').filter(Boolean)
+        const scoped = selected?.length
+          ? sources.filter((source) => selected.includes(source))
+          : sources
+        if (!scoped.length)
+          return { findings: [], finding_id: [], packages: [], total: 0 }
+        params.set('data_source', scoped.join(','))
+      }
       if (asset) {
         params.set('asset_type', asset.asset_type)
         params.set('asset_key', asset.asset_key)

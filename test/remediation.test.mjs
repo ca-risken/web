@@ -11,7 +11,10 @@ const file = readFileSync(
 const { descriptor } = parse(file)
 const { default: component } = await import(
   'data:text/javascript;base64,' +
-    Buffer.from(descriptor.script.content).toString('base64')
+    Buffer.from(
+      'const FindingTable = {};\n' +
+        descriptor.script.content.replace(/^import[^\n]*\n/gm, '')
+    ).toString('base64')
 )
 const key = JSON.stringify(['', '', '', 'remediation:access_policy'])
 function state(loader) {
@@ -106,4 +109,149 @@ test('configuration methods load only the first detail page without a package sc
   await ctx.loadWork({ key, count: 3, needsPackages: false })
   assert.equal(ctx.expandedPackages[key], true)
   assert.equal(ctx.entries[key].items[0].finding_id, 1)
+})
+
+const assetFile = readFileSync(
+  new URL('../src/component/finding/FindingAssetList.vue', import.meta.url),
+  'utf8'
+)
+const assetDescriptor = parse(assetFile).descriptor
+const assetSource = assetDescriptor.script.content.replace(
+  /^import[^\n]*\n/gm,
+  ''
+)
+const { default: assetComponent } = await import(
+  'data:text/javascript;base64,' +
+    Buffer.from(
+      'const mergeProps = (...args) => Object.assign({}, ...args); const FindingPackageList = {}, FindingTable = {}, BottomSnackBar = {}, VDataTableServer = {};\n' +
+        assetSource
+    ).toString('base64')
+)
+
+test('asset expansion loads SCC groups and direct findings separately', () => {
+  const cases = [
+    { sources: ['aws:cloudsploit'], groups: 0, findings: 1 },
+    { sources: ['google:scc'], groups: 1, findings: 0 },
+    { sources: ['google:scc', 'google:asset'], groups: 1, findings: 1 },
+  ]
+  for (const c of cases) {
+    let groups = 0,
+      findings = 0
+    const ctx = {
+      assets: [{ rowKey: 'asset', data_sources: c.sources }],
+      details: {},
+      directDetails: {},
+      hasSCC: assetComponent.methods.hasSCC,
+      hasDirectFindings: assetComponent.methods.hasDirectFindings,
+      loadDetail: () => groups++,
+      loadFindings: () => findings++,
+    }
+    assetComponent.methods.expand.call(ctx, ['asset'])
+    assert.equal(groups, c.groups)
+    assert.equal(findings, c.findings)
+  }
+})
+
+test('direct findings load one page without requesting classifications', async () => {
+  const ctx = reactive({
+    ...assetComponent.data(),
+    loadDetails: async (asset, page, selected) => {
+      assert.equal(page, 2)
+      assert.equal(selected, null)
+      return { items: [{ finding_id: 21 }], total: 25 }
+    },
+    loadPackages: () => assert.fail('no classifications'),
+  })
+  await assetComponent.methods.loadFindings.call(ctx, { rowKey: 'asset' }, 2)
+  assert.equal(ctx.directDetails.asset.items[0].finding_id, 21)
+  assert.equal(ctx.directDetails.asset.page, 2)
+  assert.equal(ctx.directDetails.asset.total, 25)
+  assert.equal(ctx.directDetails.asset.loading, false)
+})
+
+test('older direct finding responses cannot overwrite a newer page', async () => {
+  const pending = []
+  const ctx = reactive({
+    ...assetComponent.data(),
+    loadDetails: () => new Promise((resolve) => pending.push(resolve)),
+  })
+  const asset = { rowKey: 'asset' }
+  const first = assetComponent.methods.loadFindings.call(ctx, asset, 1)
+  const second = assetComponent.methods.loadFindings.call(ctx, asset, 2)
+  pending[1]({ items: [{ finding_id: 21 }], total: 25 })
+  await second
+  pending[0]({ items: [{ finding_id: 1 }], total: 25 })
+  await first
+  assert.equal(ctx.directDetails.asset.items[0].finding_id, 21)
+})
+
+const viewSource = readFileSync(
+  new URL('../src/view/finding/Finding.vue', import.meta.url),
+  'utf8'
+)
+const pageMethod = viewSource
+  .slice(
+    viewSource.indexOf('    async loadAssetPage('),
+    viewSource.indexOf('    async loadList(')
+  )
+  .trim()
+  .replace(/,$/, '')
+  .replace('async loadAssetPage', 'async function')
+const loadAssetPage = new Function('return (' + pageMethod + ')')()
+
+test('asset source subsets preserve filters for project and organization views', async () => {
+  for (const org of [false, true]) {
+    for (const sources of [
+      ['google:scc'],
+      ['aws:cloudsploit', 'google:asset'],
+    ]) {
+      let query
+      const ctx = {
+        isOrganizationMode: org,
+        getSearchCondition: () =>
+          'from_score=0.8&to_score=1&tag=production&status=1',
+        getCurrentOrganizationID: () => 1009,
+        listFindingForOrganization: async (id, value) => {
+          assert.equal(id, 1009)
+          query = value
+          return {}
+        },
+        listFinding: async (value) => {
+          query = value
+          return {}
+        },
+      }
+      await loadAssetPage.call(
+        ctx,
+        { page: 2, itemsPerPage: 20 },
+        { asset_type: 'S3Bucket', asset_key: 'asset', project_id: 1001 },
+        false,
+        null,
+        sources
+      )
+      const params = new URLSearchParams(query.slice(1))
+      assert.equal(params.get('data_source'), sources.join(','))
+      assert.equal(params.get('offset'), '20')
+      assert.equal(params.get('limit'), '20')
+      assert.equal(params.get('asset_project_id'), '1001')
+      assert.equal(params.get('from_score'), '0.8')
+      assert.equal(params.get('tag'), 'production')
+    }
+  }
+})
+
+test('source subsets never broaden an existing datasource search', async () => {
+  const ctx = {
+    getSearchCondition: () => 'data_source=google:scc',
+    listFinding: () => assert.fail('empty source intersection must not query'),
+  }
+  const out = await loadAssetPage.call(
+    ctx,
+    { page: 1, itemsPerPage: 20 },
+    {},
+    false,
+    null,
+    ['google:asset']
+  )
+  assert.equal(out.total, 0)
 })
