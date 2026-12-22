@@ -927,7 +927,9 @@ export default {
       if (sources) {
         const selected = params.get('data_source')?.split(',').filter(Boolean)
         const scoped = selected?.length
-          ? sources.filter((source) => selected.includes(source))
+          ? sources.filter((source) =>
+              selected.some((prefix) => source.startsWith(prefix))
+            )
           : sources
         if (!scoped.length)
           return { findings: [], finding_id: [], packages: [], total: 0 }

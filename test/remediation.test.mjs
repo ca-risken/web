@@ -255,3 +255,36 @@ test('source subsets never broaden an existing datasource search', async () => {
   )
   assert.equal(out.total, 0)
 })
+
+test('cloud prefix filters retain only matching concrete asset sources', async () => {
+  const cases = [
+    { selected: 'google:', requested: ['google:scc'], expected: ['google:scc'] },
+    { selected: 'google:', requested: ['google:asset', 'google:cloudsploit', 'aws:cloudsploit'], expected: ['google:asset', 'google:cloudsploit'] },
+    { selected: 'aws:', requested: ['aws:admin-checker', 'google:cloudsploit'], expected: ['aws:admin-checker'] },
+    { selected: 'google:,aws:guard-duty', requested: ['google:scc', 'aws:guard-duty', 'aws:cloudsploit'], expected: ['google:scc', 'aws:guard-duty'] },
+    { selected: 'google:scc', requested: ['google:cloudsploit'], expected: [] },
+    { selected: 'aws:', requested: ['google:scc'], expected: [] },
+  ]
+  for (const org of [false, true]) for (const c of cases) {
+    let query
+    const ctx = {
+      isOrganizationMode: org,
+      getSearchCondition: () => 'data_source=' + encodeURIComponent(c.selected) + '&from_score=0.5&tag=production&status=1',
+      getCurrentOrganizationID: () => 1009,
+      listFindingForOrganization: async (_, value) => { query = value; return {} },
+      listFinding: async value => { query = value; return {} },
+    }
+    const out = await loadAssetPage.call(ctx, { page: 1, itemsPerPage: 20 }, {asset_type:'Resource',asset_key:'key',project_id:1001}, false, null, c.requested)
+    if (!c.expected.length) {
+      assert.equal(query, undefined)
+      assert.equal(out.total, 0)
+    } else {
+      const params = new URLSearchParams(query.slice(1))
+      assert.equal(params.get('data_source'), c.expected.join(','), JSON.stringify(c))
+      assert.equal(params.get('from_score'), '0.5')
+      assert.equal(params.get('tag'), 'production')
+      assert.equal(params.get('status'), '1')
+      assert.equal(params.get('asset_key'), 'key')
+    }
+  }
+})
