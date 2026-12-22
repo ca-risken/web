@@ -872,7 +872,7 @@ export default {
     async loadAssets(options) {
       return this.loadAssetPage(options, null)
     },
-    async loadAssetPackages(asset, page) {
+    async loadAssetPackages(asset, page, packageKey = null) {
       const list = await this.loadAssetPage(
         {
           page,
@@ -880,7 +880,9 @@ export default {
           sortBy: [{ key: 'finding_id', order: 'asc' }],
         },
         asset,
-        true
+        true,
+        packageKey,
+        ['google:scc']
       )
       return { packages: list.packages || [], total: list.total || 0 }
     },
@@ -894,7 +896,12 @@ export default {
         },
         asset,
         false,
+        packageKey,
         packageKey
+          ? ['google:scc']
+          : (asset.data_sources || []).filter(
+              (source) => source !== 'google:scc'
+            )
       )
       if (scope !== this.assetScope) return { items: [], total: 0 }
       const items = this.isOrganizationMode
@@ -906,7 +913,8 @@ export default {
       options,
       asset,
       packageView = false,
-      packageKey = null
+      packageKey = null,
+      sources = null
     ) {
       const params = new URLSearchParams(this.getSearchCondition(false))
       params.set('offset', (options.page - 1) * options.itemsPerPage)
@@ -916,6 +924,17 @@ export default {
       params.set('asset_view', asset ? 'false' : 'true')
       if (packageView) params.set('package_view', 'true')
       if (packageKey) params.set('package_key', packageKey)
+      if (sources) {
+        const selected = params.get('data_source')?.split(',').filter(Boolean)
+        const scoped = selected?.length
+          ? sources.filter((source) =>
+              selected.some((prefix) => source.startsWith(prefix))
+            )
+          : sources
+        if (!scoped.length)
+          return { findings: [], finding_id: [], packages: [], total: 0 }
+        params.set('data_source', scoped.join(','))
+      }
       if (asset) {
         params.set('asset_type', asset.asset_type)
         params.set('asset_key', asset.asset_key)
@@ -1239,16 +1258,16 @@ export default {
         searchCond += '&alert_id=' + this.searchModel.alertID
         queryNew.alert_id = this.searchModel.alertID
       }
-      if (this.searchModel.dataSource) {
+      if (this.searchModel.dataSource?.length) {
         searchCond +=
           '&data_source=' + encodeURIComponent(this.searchModel.dataSource)
         queryNew.data_source = this.searchModel.dataSource
       }
-      if (!this.isOrganizationMode && this.searchModel.tag) {
+      if (!this.isOrganizationMode && this.searchModel.tag?.length) {
         searchCond += '&tag=' + encodeURIComponent(this.searchModel.tag)
         queryNew.tag = this.searchModel.tag
       }
-      if (!this.isOrganizationMode && this.searchModel.resourceName) {
+      if (!this.isOrganizationMode && this.searchModel.resourceName?.length) {
         searchCond +=
           '&resource_name=' + encodeURIComponent(this.searchModel.resourceName)
         queryNew.resource_name = this.searchModel.resourceName
@@ -1276,8 +1295,15 @@ export default {
         sort +
         '&direction=' +
         direction
+      const scopeKey = this.isOrganizationMode
+        ? 'organization_id'
+        : 'project_id'
+      const scopeID = this.isOrganizationMode
+        ? this.getCurrentOrganizationID()
+        : this.getCurrentProjectID()
       if (
         updateRoute &&
+        String(queryOld[scopeKey]) === String(scopeID) &&
         Object.entries(queryNew).sort().toString() !=
           Object.entries(queryOld).sort().toString()
       ) {

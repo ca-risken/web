@@ -303,7 +303,7 @@
           <v-container class="pb-0 mb-0">
             <v-row>
               <v-col cols="4">
-                <v-combobox
+                <v-select
                   variant="outlined"
                   required
                   density="compact"
@@ -311,7 +311,7 @@
                   :rules="form.noti_cache.validator"
                   :label="$t(`item['` + form.noti_cache.label + `']`) + ' *'"
                   :placeholder="form.noti_cache.placeholder"
-                  :items="form.noti_cache.list"
+                  :items="notificationCacheOptions"
                 />
               </v-col>
               <v-col cols="8">
@@ -322,10 +322,10 @@
                   variant="outlined"
                   density="compact"
                   elevation="2"
-                  v-if="Number(dataModel.next_noti_time) > Number(nowUnix)"
+                  v-if="nextNotificationTime > nowUnix"
                 >
                   {{ $t(`view.alert['The next notification will be after']`) }}
-                  <strong>{{ formatTime(dataModel.next_noti_time) }}</strong> .
+                  <strong>{{ formatTime(nextNotificationTime) }}</strong> .
                 </v-alert>
               </v-col>
             </v-row>
@@ -467,7 +467,6 @@
   </div>
 </template>
 <script>
-import Util from '@/util'
 import mixin from '@/mixin'
 import alert from '@/mixin/api/alert'
 import BottomSnackBar from '@/component/widget/snackbar/BottomSnackBar.vue'
@@ -521,25 +520,18 @@ export default {
           label: 'Notification throttle',
           placeholder: '30 days',
           list: [
-            'None',
-            '1 hour',
-            '1 day',
-            '1 week',
-            '30 days',
-            '90 days',
-            '1 year',
+            { title: 'None', value: 0 },
+            { title: '30 minutes', value: 30 * 60 },
+            { title: '1 hour', value: 60 * 60 },
+            { title: '1 day', value: 60 * 60 * 24 },
+            { title: '1 week', value: 60 * 60 * 24 * 7 },
+            { title: '30 days', value: 60 * 60 * 24 * 30 },
+            { title: '90 days', value: 60 * 60 * 24 * 90 },
+            { title: '1 year', value: 60 * 60 * 24 * 365 },
           ],
           validator: [
-            (v) => !!v || 'Notification throttle is required',
             (v) =>
-              !v ||
-              v === 'None' ||
-              v === '1 hour' ||
-              v === '1 day' ||
-              v === '1 week' ||
-              v === '30 days' ||
-              v === '90 days' ||
-              v === '1 year' ||
+              (Number.isInteger(v) && v >= 0) ||
               'Notification throttle is invalid',
           ],
         },
@@ -551,8 +543,7 @@ export default {
         description: '',
         severity: '',
         and_or: 'and',
-        noti_cache: '30 days',
-        next_noti_time: -1,
+        noti_cache: 60 * 60 * 24 * 30,
         enabled: false,
         rules: [],
         notifications: [],
@@ -604,6 +595,7 @@ export default {
       },
       notiTable: {
         selected: [],
+        relations: [],
         search: '',
         options: { page: 1, itemsPerPage: 10, sortBy: ['alert_rule_id'] },
         total: 0,
@@ -622,6 +614,36 @@ export default {
     }
   },
   computed: {
+    notificationCacheOptions() {
+      const options = this.form.noti_cache.list
+      const cacheSecond = this.dataModel.noti_cache
+      if (
+        !Number.isInteger(cacheSecond) ||
+        options.some((option) => option.value === cacheSecond)
+      ) {
+        return options
+      }
+      return [
+        {
+          title: this.$t(`view.alert['seconds']`, { seconds: cacheSecond }),
+          value: cacheSecond,
+        },
+        ...options,
+      ]
+    },
+    nextNotificationTime() {
+      if (this.notiTable.selected.length === 0) {
+        return 0
+      }
+      return Math.min(
+        ...this.notiTable.selected.map((notification) => {
+          const relation = this.notiTable.relations.find(
+            (item) => item.notification_id === notification.notification_id
+          )
+          return (relation?.notified_at ?? 0) + this.dataModel.noti_cache
+        })
+      )
+    },
     headers() {
       return [
         {
@@ -869,26 +891,11 @@ export default {
         )
       }
       this.dataModel.notifications = notis.map((item) => item.notification_id)
-      let noti_cache = ''
-      if (notis[0] && notis[0].cache_second) {
-        noti_cache = this.getNotiCacheText(notis[0].cache_second)
-      }
-      if (noti_cache == '') {
-        noti_cache = '30 days'
-      }
-      let next_noti_time = -1
-      if (
-        notis[0] &&
-        Util.isNumber(notis[0].cache_second) &&
-        Util.isNumber(notis[0].notified_at)
-      ) {
-        next_noti_time =
-          Number(notis[0].notified_at) + Number(notis[0].cache_second)
-      }
-      this.dataModel.noti_cache = noti_cache
-      this.dataModel.next_noti_time = next_noti_time
+      this.notiTable.relations = notis
+      this.dataModel.noti_cache =
+        notis.length > 0 ? notis[0].cache_second ?? 0 : 60 * 60 * 24 * 30
 
-      notification.forEach(async (noti) => {
+      notification.forEach((noti) => {
         this.notiTable.items.push(noti)
         if (this.dataModel.notifications.indexOf(noti.notification_id) !== -1) {
           this.notiTable.selected.push(noti)
@@ -899,42 +906,50 @@ export default {
     clearNotiList() {
       this.notiTable.selected = []
       this.notiTable.items = []
+      this.notiTable.relations = []
     },
 
     // Put Notifications
     async putNotification() {
-      this.notiTable.items.forEach(async (item) => {
-        // Set param for delete request.
-        let uri = '/alert/delete-condition_notification/'
-        let param = {
-          project_id: this.getCurrentProjectID(),
-          alert_condition_id: this.dataModel.alert_condition_id,
-          notification_id: item.notification_id,
-        }
-        this.notiTable.selected.some((selected) => {
-          if (item.notification_id === selected.notification_id) {
-            // If the rule is selected, change to param for put request.
-            uri = '/alert/put-condition_notification/'
-            param = {
-              project_id: this.getCurrentProjectID(),
-              alert_cond_notification: {
-                project_id: this.getCurrentProjectID(),
-                alert_condition_id: this.dataModel.alert_condition_id,
-                notification_id: item.notification_id,
-                cache_second: this.getNotiCacheSecound(
-                  this.dataModel.noti_cache
-                ),
-                notified_at: 0,
-              },
-            }
-            return true
+      const relations = await this.listAlertConditionNotification(
+        this.dataModel.alert_condition_id
+      )
+      await Promise.all(
+        this.notiTable.items.map(async (item) => {
+          // Set param for delete request.
+          let uri = '/alert/delete-condition_notification/'
+          let param = {
+            project_id: this.getCurrentProjectID(),
+            alert_condition_id: this.dataModel.alert_condition_id,
+            notification_id: item.notification_id,
           }
+          this.notiTable.selected.some((selected) => {
+            if (item.notification_id === selected.notification_id) {
+              // If the rule is selected, change to param for put request.
+              uri = '/alert/put-condition_notification/'
+              param = {
+                project_id: this.getCurrentProjectID(),
+                alert_cond_notification: {
+                  project_id: this.getCurrentProjectID(),
+                  alert_condition_id: this.dataModel.alert_condition_id,
+                  notification_id: item.notification_id,
+                  cache_second: this.dataModel.noti_cache,
+                  notified_at:
+                    relations.find(
+                      (relation) =>
+                        relation.notification_id === item.notification_id
+                    )?.notified_at ?? 0,
+                },
+              }
+              return true
+            }
+          })
+          await this.$axios.post(uri, param).catch((err) => {
+            this.finishError(err.response.data)
+            return Promise.reject(err)
+          })
         })
-        await this.$axios.post(uri, param).catch((err) => {
-          this.finishError(err.response.data)
-          return Promise.reject(err)
-        })
-      })
+      )
     },
 
     // Analyze Alert
@@ -963,7 +978,7 @@ export default {
         description: '',
         severity: 'medium',
         and_or: 'and',
-        noti_cache: '30 days',
+        noti_cache: 60 * 60 * 24 * 30,
         enabled: true,
         rules: [],
         notifications: [],
@@ -1015,48 +1030,6 @@ export default {
     assignDataModel(item) {
       this.dataModel = {}
       this.dataModel = Object.assign(this.dataModel, item)
-    },
-
-    // Notification Cache
-    getNotiCacheText(sec) {
-      switch (sec) {
-        case 1:
-          return 'None'
-        case 60 * 60:
-          return '1 hour'
-        case 60 * 60 * 24:
-          return '1 day'
-        case 60 * 60 * 24 * 7:
-          return '1 week'
-        case 60 * 60 * 24 * 30:
-          return '30 days'
-        case 60 * 60 * 24 * 90:
-          return '90 days'
-        case 60 * 60 * 24 * 364:
-          return '1 year'
-        default:
-          return ''
-      }
-    },
-    getNotiCacheSecound(text) {
-      switch (text) {
-        case 'None':
-          return 1
-        case '1 hour':
-          return 60 * 60
-        case '1 day':
-          return 60 * 60 * 24
-        case '1 week':
-          return 60 * 60 * 24 * 7
-        case '30 days':
-          return 60 * 60 * 24 * 30
-        case '90 days':
-          return 60 * 60 * 24 * 90
-        case '1 year':
-          return 60 * 60 * 24 * 365
-        default:
-          return 60 * 60
-      }
     },
 
     // finish process

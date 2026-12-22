@@ -29,6 +29,17 @@ const ja = {
 
     workLocation: '推定した修正箇所',
     workTypes: {
+      app_dependency_update: 'アプリケーションの依存更新',
+      os_update: 'OSの更新',
+      library_update: 'ライブラリ・実行環境の更新',
+      access_policy: 'アクセスポリシーの見直し',
+      public_access: '公開設定の見直し',
+      admin_permissions: '管理者権限の見直し',
+      unused_permissions: '未使用権限の見直し',
+      threat: '脅威の調査・対応',
+      key_rotation: 'キーのローテーション',
+      review: '確認が必要',
+
       app: 'アプリの依存ライブラリの更新',
       os: 'OS関連パッケージの更新',
       location: 'ライブラリの更新',
@@ -52,7 +63,7 @@ const ja = {
     fixedPackage: '修正版パッケージ / バージョン',
     assets: 'アセット別表示',
     scope:
-      '現在はSCCの脆弱性Findingのみ対応しています。各種データソースにも順次対応予定です。',
+      'GoogleのSCC・Asset Inventory・CloudSploitとAWSのAccess Analyzer・GuardDuty・CloudSploit・Admin Checkerに対応しています。',
     type: 'アセット種別',
     name: 'アセット名',
     project: 'プロジェクトID',
@@ -325,6 +336,11 @@ const ja = {
     'GitHub App Install Before Open Note':
       'インストールページはGitHubの画面で開きます。',
     'Gitleaks Setting': 'Gitleaks設定',
+    'AI Scan': 'AI判定',
+    'Gitleaks AI Scan Hint':
+      'AI判定を有効化します。誤検知やダミー値などの判定が可能になります',
+    'Gitleaks AI Scan Save Error':
+      'AI判定の設定が保存されたことを確認できません。',
     'CodeScan Setting': 'CodeScan設定',
     'Google Data Source': 'Google データソース',
     'Google Data Source ID': 'Google データソースID',
