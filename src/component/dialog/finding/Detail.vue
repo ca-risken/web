@@ -422,70 +422,152 @@
   </v-dialog>
 
   <FindingTriageDialog v-model="triageDialog" :triage-data="getTriageData" />
-  <v-dialog v-model="remediationDialog" max-width="900">
+  <v-dialog v-model="remediationDialog" max-width="900" scrollable>
     <v-card>
-      <v-card-title>{{ $t('findingRemediation.title') }}</v-card-title>
-      <v-card-text>
-        <v-progress-linear
-          v-if="remediationLoading"
-          indeterminate
-          color="deep-purple"
-        />
-        <v-alert v-if="remediationError" type="error" variant="tonal">{{
-          remediationError
-        }}</v-alert>
+      <v-card-item>
+        <template #prepend>
+          <v-avatar color="deep-purple" variant="tonal" icon="mdi-auto-fix" />
+        </template>
+        <v-card-title>{{ $t('findingRemediation.title') }}</v-card-title>
         <template
           v-if="remediationProposal?.status === 'SUCCEEDED' && remediationPlan"
+          #append
         >
-          <h3 class="text-h6 mb-2">{{ remediationPlan.summary }}</h3>
-          <h4 class="text-subtitle-1 mt-4">
-            {{ $t('findingRemediation.currentState') }}
-          </h4>
-          <ul>
-            <li
-              v-for="(state, index) in remediationPlan.current_state"
-              :key="index"
-            >
-              {{ state }}
-            </li>
-          </ul>
-          <h4 class="text-subtitle-1 mt-4">
-            {{ $t('findingRemediation.steps') }}
-          </h4>
-          <v-card
-            v-for="(step, index) in remediationPlan.steps"
-            :key="index"
-            variant="outlined"
-            class="my-2 pa-3"
+          <v-chip
+            color="success"
+            variant="tonal"
+            prepend-icon="mdi-check-circle-outline"
           >
-            <div class="text-subtitle-2">{{ index + 1 }}. {{ step.title }}</div>
-            <pre class="text-body-2 text-wrap mt-2">{{ step.command }}</pre>
-            <div class="text-caption mt-2">
-              {{ $t('findingRemediation.verify') }}:
-              {{ step.verification_command }}
-            </div>
-          </v-card>
-          <div class="text-caption mt-3">
-            {{ remediationPlan.metadata?.model }} ·
-            {{ formatRemediationDate(remediationPlan.metadata?.generated_at) }}
+            {{ $t('findingRemediation.generated') }}
+          </v-chip>
+        </template>
+      </v-card-item>
+      <v-divider />
+      <v-card-text class="pa-4 pa-sm-6">
+        <div v-if="remediationLoading" role="status" class="py-6">
+          <p class="text-subtitle-1 font-weight-medium mb-3">
+            {{ $t('findingRemediation.generating') }}
+          </p>
+          <v-progress-linear indeterminate color="deep-purple" rounded />
+        </div>
+        <v-alert v-else-if="remediationError" type="error" variant="tonal">
+          {{ remediationError }}
+        </v-alert>
+        <template
+          v-else-if="
+            remediationProposal?.status === 'SUCCEEDED' && remediationPlan
+          "
+        >
+          <v-sheet color="deep-purple-lighten-5" rounded="lg" class="pa-4">
+            <h3 class="text-subtitle-2 mb-1">
+              {{ $t('findingRemediation.summary') }}
+            </h3>
+            <p class="text-body-1 font-weight-medium wrap">
+              {{ remediationPlan.summary }}
+            </p>
+            <p v-if="findingModel.resource_name" class="text-caption wrap mt-2">
+              {{ findingModel.resource_name }}
+            </p>
+          </v-sheet>
+          <section class="mt-6">
+            <h3 class="text-subtitle-1 font-weight-bold mb-2">
+              {{ $t('findingRemediation.currentState') }}
+            </h3>
+            <ul class="pl-5">
+              <li
+                v-for="(state, index) in remediationPlan.current_state"
+                :key="index"
+                class="text-body-2 wrap mb-1"
+              >
+                {{ state }}
+              </li>
+            </ul>
+          </section>
+          <section class="mt-6">
+            <h3 class="text-subtitle-1 font-weight-bold mb-3">
+              {{ $t('findingRemediation.steps') }}
+            </h3>
+            <p v-if="!remediationPlan.steps?.length" class="text-body-2">
+              {{ $t('findingRemediation.noSteps') }}
+            </p>
+            <v-card
+              v-for="(step, index) in remediationPlan.steps"
+              :key="index"
+              variant="outlined"
+              class="mb-3 pa-4"
+            >
+              <h4 class="text-subtitle-2 d-flex align-start mb-4">
+                <v-avatar
+                  color="deep-purple"
+                  variant="tonal"
+                  size="24"
+                  class="mr-2"
+                >
+                  {{ index + 1 }}
+                </v-avatar>
+                <span class="wrap">{{ step.title }}</span>
+              </h4>
+              <v-sheet
+                v-for="command in [
+                  { label: 'command', value: step.command },
+                  { label: 'verify', value: step.verification_command },
+                ]"
+                :key="command.label"
+                color="grey-lighten-4"
+                rounded
+                class="pa-3 mt-2"
+              >
+                <div class="d-flex align-center justify-space-between">
+                  <span class="text-caption font-weight-bold">
+                    {{ $t(`findingRemediation.${command.label}`) }}
+                  </span>
+                  <v-btn
+                    icon="mdi-content-copy"
+                    size="small"
+                    variant="text"
+                    :aria-label="$t(`findingRemediation.${command.label}Copy`)"
+                    :title="$t(`findingRemediation.${command.label}Copy`)"
+                    @click="copyRemediationCommand(command.value)"
+                  />
+                </div>
+                <pre
+                  class="text-body-2 wrap"
+                ><code>{{ command.value }}</code></pre>
+              </v-sheet>
+            </v-card>
+          </section>
+          <div
+            v-if="remediationPlan.metadata"
+            class="d-flex flex-wrap text-caption mt-4"
+          >
+            <span v-if="remediationPlan.metadata.model" class="mr-4">
+              {{ $t('findingRemediation.model') }}
+              {{ remediationPlan.metadata.model }}
+            </span>
+            <span v-if="remediationPlan.metadata.generated_at">
+              {{ $t('findingRemediation.generatedAt') }}
+              {{ formatRemediationDate(remediationPlan.metadata.generated_at) }}
+            </span>
           </div>
         </template>
         <v-alert
           v-else-if="remediationProposal?.status === 'FAILED'"
           type="error"
           variant="tonal"
+          :title="$t('findingRemediation.failed')"
         >
-          {{
-            remediationProposal.status_detail || $t('findingRemediation.failed')
-          }}
+          {{ remediationProposal.status_detail }}
         </v-alert>
       </v-card-text>
-      <v-card-actions
-        ><v-spacer /><v-btn @click="remediationDialog = false">{{
-          $t(`btn['CANCEL']`)
-        }}</v-btn></v-card-actions
-      >
+      <v-divider />
+      <v-card-actions>
+        <v-spacer />
+        <v-btn @click="remediationDialog = false">
+          {{ $t('findingRemediation.close') }}
+        </v-btn>
+      </v-card-actions>
     </v-card>
+    <bottom-snack-bar ref="remediationSnackbar" />
   </v-dialog>
 </template>
 
@@ -499,6 +581,7 @@ import AIPanel from '@/component/text/AIPanel.vue'
 import FindingTriageDialog from '@/component/dialog/finding/Triage.vue'
 import CopyLink from '@/component/link/CopyLink.vue'
 import Markdown from '@/component/text/Markdown.vue'
+import BottomSnackBar from '@/component/widget/snackbar/BottomSnackBar.vue'
 
 export default {
   name: 'FindingDetailDialog',
@@ -509,6 +592,7 @@ export default {
     FindingTriageDialog,
     CopyLink,
     Markdown,
+    BottomSnackBar,
   },
   mixins: [mixin, organization_helper, ai],
   props: {
@@ -628,6 +712,18 @@ export default {
     },
     formatRemediationDate(timestamp) {
       return timestamp ? new Date(timestamp * 1000).toLocaleString() : ''
+    },
+    async copyRemediationCommand(command) {
+      try {
+        await navigator.clipboard.writeText(command)
+        this.$refs.remediationSnackbar?.notifySuccess(
+          this.$t('findingRemediation.copied')
+        )
+      } catch {
+        this.$refs.remediationSnackbar?.notifyError(
+          this.$t('findingRemediation.copyFailed')
+        )
+      }
     },
     close() {
       this.$emit('update:modelValue', false)
