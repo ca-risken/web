@@ -81,7 +81,12 @@ const en = {
     next: 'Next',
   },
   findingRemediation: {
-    generate: 'Generate AI remediation proposal',
+    generateNew: 'Generate new proposal',
+    history: 'Remediation history',
+    loadingHistory: 'Loading remediation history',
+    loadFailed: 'Could not load the remediation proposal.',
+    pending: 'Generating',
+    failedStatus: 'Failed',
     title: 'AI remediation proposal',
     generating: 'Generating a remediation proposal',
     generated: 'Generated',

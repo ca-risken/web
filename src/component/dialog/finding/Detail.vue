@@ -209,13 +209,13 @@
                 color="deep-purple"
                 variant="outlined"
                 class="mx-2"
-                :loading="remediationLoading"
-                @click="generateRemediation"
+                :loading="Boolean(remediationRequest)"
+                @click="openRemediation()"
               >
                 <template v-slot:prepend>
                   <v-icon>mdi-auto-fix</v-icon>
                 </template>
-                {{ $t('findingRemediation.generate') }}
+                {{ $t('findingRemediation.title') }}
               </v-btn>
             </v-list-item-title>
           </v-col>
@@ -430,7 +430,11 @@
         </template>
         <v-card-title>{{ $t('findingRemediation.title') }}</v-card-title>
         <template
-          v-if="remediationProposal?.status === 'SUCCEEDED' && remediationPlan"
+          v-if="
+            !remediationRequest &&
+            remediationProposal?.status === 'SUCCEEDED' &&
+            remediationPlan
+          "
           #append
         >
           <v-chip
@@ -444,123 +448,177 @@
       </v-card-item>
       <v-divider />
       <v-card-text class="pa-4 pa-sm-6">
-        <div v-if="remediationLoading" role="status" class="py-6">
-          <p class="text-subtitle-1 font-weight-medium mb-3">
-            {{ $t('findingRemediation.generating') }}
-          </p>
-          <v-progress-linear indeterminate color="deep-purple" rounded />
-        </div>
-        <v-alert v-else-if="remediationError" type="error" variant="tonal">
-          {{ remediationError }}
-        </v-alert>
-        <template
-          v-else-if="
-            remediationProposal?.status === 'SUCCEEDED' && remediationPlan
-          "
-        >
-          <v-sheet color="deep-purple-lighten-5" rounded="lg" class="pa-4">
-            <h3 class="text-subtitle-2 mb-1">
-              {{ $t('findingRemediation.summary') }}
-            </h3>
-            <p class="text-body-1 font-weight-medium wrap">
-              {{ remediationPlan.summary }}
-            </p>
-            <p v-if="findingModel.resource_name" class="text-caption wrap mt-2">
-              {{ findingModel.resource_name }}
-            </p>
-          </v-sheet>
-          <section class="mt-6">
+        <v-row>
+          <v-col v-if="remediationProposals.length" cols="12" sm="4">
             <h3 class="text-subtitle-1 font-weight-bold mb-2">
-              {{ $t('findingRemediation.currentState') }}
+              {{ $t('findingRemediation.history') }}
             </h3>
-            <ul class="pl-5">
-              <li
-                v-for="(state, index) in remediationPlan.current_state"
-                :key="index"
-                class="text-body-2 wrap mb-1"
-              >
-                {{ state }}
-              </li>
-            </ul>
-          </section>
-          <section class="mt-6">
-            <h3 class="text-subtitle-1 font-weight-bold mb-3">
-              {{ $t('findingRemediation.steps') }}
-            </h3>
-            <p v-if="!remediationPlan.steps?.length" class="text-body-2">
-              {{ $t('findingRemediation.noSteps') }}
-            </p>
-            <v-card
-              v-for="(step, index) in remediationPlan.steps"
-              :key="index"
-              variant="outlined"
-              class="mb-3 pa-4"
-            >
-              <h4 class="text-subtitle-2 d-flex align-start mb-4">
-                <v-avatar
+            <v-sheet max-height="320" class="overflow-y-auto" border rounded>
+              <v-list density="compact" nav>
+                <v-list-item
+                  v-for="proposal in remediationProposals"
+                  :key="proposal.remediation_proposal_id"
+                  :active="
+                    remediationProposalId === proposal.remediation_proposal_id
+                  "
+                  :title="
+                    formatRemediationDate(proposal.created_at) ||
+                    '#' + proposal.remediation_proposal_id
+                  "
+                  :subtitle="$t(remediationStatusLabels[proposal.status])"
                   color="deep-purple"
-                  variant="tonal"
-                  size="24"
-                  class="mr-2"
+                  @click="
+                    selectRemediationProposal(proposal.remediation_proposal_id)
+                  "
+                />
+              </v-list>
+            </v-sheet>
+          </v-col>
+          <v-col cols="12" :sm="remediationProposals.length ? 8 : 12">
+            <div
+              v-if="
+                remediationRequest ||
+                (!remediationError && remediationProposal?.status === 'PENDING')
+              "
+              role="status"
+              class="py-6"
+            >
+              <p class="text-subtitle-1 font-weight-medium mb-3">
+                {{
+                  $t(`findingRemediation.${remediationRequest || 'generating'}`)
+                }}
+              </p>
+              <v-progress-linear indeterminate color="deep-purple" rounded />
+            </div>
+            <v-alert v-else-if="remediationError" type="error" variant="tonal">
+              {{ remediationError }}
+            </v-alert>
+            <template
+              v-else-if="
+                remediationProposal?.status === 'SUCCEEDED' && remediationPlan
+              "
+            >
+              <v-sheet color="deep-purple-lighten-5" rounded="lg" class="pa-4">
+                <h3 class="text-subtitle-2 mb-1">
+                  {{ $t('findingRemediation.summary') }}
+                </h3>
+                <p class="text-body-1 font-weight-medium wrap">
+                  {{ remediationPlan.summary }}
+                </p>
+                <p
+                  v-if="findingModel.resource_name"
+                  class="text-caption wrap mt-2"
                 >
-                  {{ index + 1 }}
-                </v-avatar>
-                <span class="wrap">{{ step.title }}</span>
-              </h4>
-              <v-sheet
-                v-for="command in [
-                  { label: 'command', value: step.command },
-                  { label: 'verify', value: step.verification_command },
-                ]"
-                :key="command.label"
-                color="grey-lighten-4"
-                rounded
-                class="pa-3 mt-2"
-              >
-                <div class="d-flex align-center justify-space-between">
-                  <span class="text-caption font-weight-bold">
-                    {{ $t(`findingRemediation.${command.label}`) }}
-                  </span>
-                  <v-btn
-                    icon="mdi-content-copy"
-                    size="small"
-                    variant="text"
-                    :aria-label="$t(`findingRemediation.${command.label}Copy`)"
-                    :title="$t(`findingRemediation.${command.label}Copy`)"
-                    @click="copyRemediationCommand(command.value)"
-                  />
-                </div>
-                <pre
-                  class="text-body-2 wrap"
-                ><code>{{ command.value }}</code></pre>
+                  {{ findingModel.resource_name }}
+                </p>
               </v-sheet>
-            </v-card>
-          </section>
-          <div
-            v-if="remediationPlan.metadata"
-            class="d-flex flex-wrap text-caption mt-4"
-          >
-            <span v-if="remediationPlan.metadata.model" class="mr-4">
-              {{ $t('findingRemediation.model') }}
-              {{ remediationPlan.metadata.model }}
-            </span>
-            <span v-if="remediationPlan.metadata.generated_at">
-              {{ $t('findingRemediation.generatedAt') }}
-              {{ formatRemediationDate(remediationPlan.metadata.generated_at) }}
-            </span>
-          </div>
-        </template>
-        <v-alert
-          v-else-if="remediationProposal?.status === 'FAILED'"
-          type="error"
-          variant="tonal"
-          :title="$t('findingRemediation.failed')"
-        >
-          {{ remediationProposal.status_detail }}
-        </v-alert>
+              <section class="mt-6">
+                <h3 class="text-subtitle-1 font-weight-bold mb-2">
+                  {{ $t('findingRemediation.currentState') }}
+                </h3>
+                <ul class="pl-5">
+                  <li
+                    v-for="(state, index) in remediationPlan.current_state"
+                    :key="index"
+                    class="text-body-2 wrap mb-1"
+                  >
+                    {{ state }}
+                  </li>
+                </ul>
+              </section>
+              <section class="mt-6">
+                <h3 class="text-subtitle-1 font-weight-bold mb-3">
+                  {{ $t('findingRemediation.steps') }}
+                </h3>
+                <p v-if="!remediationPlan.steps?.length" class="text-body-2">
+                  {{ $t('findingRemediation.noSteps') }}
+                </p>
+                <v-card
+                  v-for="(step, index) in remediationPlan.steps"
+                  :key="index"
+                  variant="outlined"
+                  class="mb-3 pa-4"
+                >
+                  <h4 class="text-subtitle-2 d-flex align-start mb-4">
+                    <v-avatar
+                      color="deep-purple"
+                      variant="tonal"
+                      size="24"
+                      class="mr-2"
+                    >
+                      {{ index + 1 }}
+                    </v-avatar>
+                    <span class="wrap">{{ step.title }}</span>
+                  </h4>
+                  <v-sheet
+                    v-for="command in [
+                      { label: 'command', value: step.command },
+                      { label: 'verify', value: step.verification_command },
+                    ]"
+                    :key="command.label"
+                    color="grey-lighten-4"
+                    rounded
+                    class="pa-3 mt-2"
+                  >
+                    <div class="d-flex align-center justify-space-between">
+                      <span class="text-caption font-weight-bold">
+                        {{ $t(`findingRemediation.${command.label}`) }}
+                      </span>
+                      <v-btn
+                        icon="mdi-content-copy"
+                        size="small"
+                        variant="text"
+                        :aria-label="
+                          $t(`findingRemediation.${command.label}Copy`)
+                        "
+                        :title="$t(`findingRemediation.${command.label}Copy`)"
+                        @click="copyRemediationCommand(command.value)"
+                      />
+                    </div>
+                    <pre
+                      class="text-body-2 wrap"
+                    ><code>{{ command.value }}</code></pre>
+                  </v-sheet>
+                </v-card>
+              </section>
+              <div
+                v-if="remediationPlan.metadata"
+                class="d-flex flex-wrap text-caption mt-4"
+              >
+                <span v-if="remediationPlan.metadata.model" class="mr-4">
+                  {{ $t('findingRemediation.model') }}
+                  {{ remediationPlan.metadata.model }}
+                </span>
+                <span v-if="remediationPlan.metadata.generated_at">
+                  {{ $t('findingRemediation.generatedAt') }}
+                  {{
+                    formatRemediationDate(remediationPlan.metadata.generated_at)
+                  }}
+                </span>
+              </div>
+            </template>
+            <v-alert
+              v-else-if="remediationProposal?.status === 'FAILED'"
+              type="error"
+              variant="tonal"
+              :title="$t('findingRemediation.failed')"
+            >
+              {{ remediationProposal.status_detail }}
+            </v-alert>
+          </v-col>
+        </v-row>
       </v-card-text>
       <v-divider />
       <v-card-actions>
+        <v-btn
+          v-if="remediationProposals.length"
+          color="deep-purple"
+          prepend-icon="mdi-auto-fix"
+          :disabled="Boolean(remediationRequest)"
+          @click="openRemediation(true)"
+        >
+          {{ $t('findingRemediation.generateNew') }}
+        </v-btn>
         <v-spacer />
         <v-btn @click="remediationDialog = false">
           {{ $t('findingRemediation.close') }}
@@ -621,9 +679,15 @@ export default {
     return {
       triageDialog: false,
       remediationDialog: false,
-      remediationLoading: false,
-      remediationProposal: null,
+      remediationRequest: '',
+      remediationProposals: [],
+      remediationProposalId: null,
       remediationError: '',
+      remediationStatusLabels: {
+        PENDING: 'findingRemediation.pending',
+        SUCCEEDED: 'findingRemediation.generated',
+        FAILED: 'findingRemediation.failedStatus',
+      },
     }
   },
   computed: {
@@ -634,6 +698,24 @@ export default {
         'aws:portscan',
         'aws:admin-checker',
       ].includes(this.findingModel.data_source)
+    },
+    remediationProposal() {
+      return this.remediationProposals.find(
+        (proposal) =>
+          proposal.remediation_proposal_id === this.remediationProposalId
+      )
+    },
+    remediationProjectId() {
+      return this.findingModel.project_id || this.getCurrentProjectID()
+    },
+    remediationPendingId() {
+      if (
+        this.remediationDialog &&
+        this.remediationProposal?.status === 'PENDING'
+      ) {
+        return this.remediationProposalId
+      }
+      return null
     },
     remediationPlan() {
       if (!this.remediationProposal?.remediation_plan) return null
@@ -669,46 +751,98 @@ export default {
       return `${baseUrl}/finding/finding?from_score=0&status=0&project_id=${this.$route.query.project_id}&finding_id=${this.findingModel.finding_id}`
     },
   },
-  methods: {
-    async generateRemediation() {
-      this.remediationDialog = true
-      this.remediationLoading = true
-      this.remediationError = ''
-      this.remediationProposal = null
-      const projectId =
-        this.findingModel.project_id || this.getCurrentProjectID()
+  watch: {
+    async remediationPendingId(proposalId, _, onCleanup) {
+      if (!proposalId) return
+      let cancelled = false
+      onCleanup(() => {
+        cancelled = true
+      })
+      const projectId = this.remediationProjectId
       try {
-        const result = await this.generateRemediationProposal(
-          projectId,
-          this.findingModel.finding_id
-        )
-        const proposalId = result?.remediation_proposal_id
-        if (!proposalId) throw new Error(this.$t('findingRemediation.failed'))
         const deadline = Date.now() + 5 * 60 * 1000
-        while (Date.now() < deadline) {
+        while (!cancelled && Date.now() < deadline) {
           const proposal = await this.getRemediationProposal(
             projectId,
             proposalId
           )
-          if (
-            proposal?.status === 'SUCCEEDED' ||
-            proposal?.status === 'FAILED'
-          ) {
-            this.remediationProposal = proposal
-            return
+          if (cancelled) return
+          if (proposal) {
+            this.remediationProposals = this.remediationProposals.map((entry) =>
+              entry.remediation_proposal_id === proposalId ? proposal : entry
+            )
+            if (proposal.status !== 'PENDING') return
           }
           await new Promise((resolve) => setTimeout(resolve, 3000))
         }
-        this.remediationError = this.$t('findingRemediation.timeout')
+        if (!cancelled)
+          this.remediationError = this.$t('findingRemediation.timeout')
       } catch (error) {
-        this.remediationError =
-          error.response?.data?.error?.message ||
-          error.response?.data?.error ||
-          error.message ||
-          this.$t('findingRemediation.failed')
-      } finally {
-        this.remediationLoading = false
+        if (!cancelled) this.showRemediationError(error, 'loadFailed')
       }
+    },
+  },
+  methods: {
+    async openRemediation(generateNew = false) {
+      if (this.remediationRequest) return
+      const projectId = this.remediationProjectId
+      const findingId = this.findingModel.finding_id
+      this.remediationError = ''
+      this.remediationRequest = generateNew ? 'generating' : 'loadingHistory'
+      this.remediationDialog = true
+      try {
+        if (!generateNew) {
+          this.remediationProposals = []
+          this.remediationProposalId = null
+          this.remediationProposals = await this.listRemediationProposals(
+            projectId,
+            findingId
+          )
+          if (this.remediationProposals.length) {
+            this.remediationProposals.sort(
+              (first, second) =>
+                second.created_at - first.created_at ||
+                second.remediation_proposal_id - first.remediation_proposal_id
+            )
+            this.selectRemediationProposal(
+              this.remediationProposals[0].remediation_proposal_id
+            )
+            return
+          }
+        }
+        this.remediationRequest = 'generating'
+        const result = await this.generateRemediationProposal(
+          projectId,
+          findingId
+        )
+        const proposalId = result?.remediation_proposal_id
+        if (!proposalId) throw new Error()
+        this.remediationProposals.unshift({
+          remediation_proposal_id: proposalId,
+          status: 'PENDING',
+          created_at: Math.floor(Date.now() / 1000),
+        })
+        this.selectRemediationProposal(proposalId)
+      } catch (error) {
+        this.showRemediationError(
+          error,
+          this.remediationRequest === 'loadingHistory' ? 'loadFailed' : 'failed'
+        )
+      } finally {
+        this.remediationRequest = ''
+      }
+    },
+    selectRemediationProposal(proposalId) {
+      if (this.remediationProposalId === proposalId) return
+      this.remediationError = ''
+      this.remediationProposalId = proposalId
+    },
+    showRemediationError(error, fallback) {
+      this.remediationError =
+        error.response?.data?.error?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        this.$t(`findingRemediation.${fallback}`)
     },
     formatRemediationDate(timestamp) {
       return timestamp ? new Date(timestamp * 1000).toLocaleString() : ''

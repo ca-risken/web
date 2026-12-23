@@ -80,7 +80,12 @@ const ja = {
     next: '次へ',
   },
   findingRemediation: {
-    generate: 'AI修復提案を生成',
+    generateNew: '新しい提案を生成',
+    history: '修復提案履歴',
+    loadingHistory: '修復提案履歴を読み込んでいます',
+    loadFailed: '修復提案を読み込めませんでした。',
+    pending: '生成中',
+    failedStatus: '生成失敗',
     title: 'AI修復提案',
     generating: '修復提案を生成しています',
     generated: '生成完了',
