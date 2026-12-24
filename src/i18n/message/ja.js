@@ -8,11 +8,11 @@ const ja = {
     },
     savedRiskTag: '保存済みタグ：{tag}',
     riskTagUnknown: '根拠未確認（安全・非公開を意味しません）',
-    riskAggregationPaused: 'リスク情報の集計は一時停止しています。',
+    riskAggregationPaused: 'アセスメント情報の集計は一時停止しています。',
     loading: 'アセットを読み込んでいます…',
     loadingHint:
       'Findingが多い場合は時間がかかります。スコアを絞り込むと、より早く表示できます。',
-    riskInformation: 'リスク情報',
+    riskInformation: 'アセスメント情報',
     riskLabels: {
       environment_prod: '本番（名前からの推定）',
       environment_stg: 'ステージング（名前からの推定）',

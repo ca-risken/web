@@ -9,11 +9,11 @@ const en = {
     savedRiskTag: 'Saved tag: {tag}',
     riskTagUnknown: 'No positive evidence (does not imply safe or private)',
     riskAggregationPaused:
-      'Risk information aggregation is temporarily paused.',
+      'Assessment information aggregation is temporarily paused.',
     loading: 'Loading assets…',
     loadingHint:
       'Loading may take longer with many findings. Narrow the score range to load results faster.',
-    riskInformation: 'Risk information',
+    riskInformation: 'Assessment information',
     riskLabels: {
       environment_prod: 'Production (inferred from name)',
       environment_stg: 'Staging (inferred from name)',
