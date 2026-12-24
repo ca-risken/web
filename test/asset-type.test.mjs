@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parse } from 'vue/compiler-sfc'
 const { descriptor } = parse(readFileSync(new URL('../src/component/finding/FindingAssetList.vue', import.meta.url), 'utf8'))
-const { default: assetComponent } = await import('data:text/javascript;base64,' + Buffer.from('const mergeProps = () => ({}); const FindingTable = {}, FindingPackageList = {}, VDataTableServer = {}, BottomSnackBar = {};\n' + descriptor.script.content.replace(/^import[^\n]*\n/gm, '')).toString('base64'))
+const { default: assetComponent } = await import('data:text/javascript;base64,' + Buffer.from('const assetTagRisk = () => null, assetRiskColor = () => "grey-lighten-1"; const mergeProps = () => ({}); const FindingTable = {}, FindingPackageList = {}, VDataTableServer = {}, BottomSnackBar = {};\n' + descriptor.script.content.replace(/^import[^\n]*\n/gm, '')).toString('base64'))
 test('asset icons support RISKEN types, native source types and omitted google prefix', () => {
   const cases = [
     ['Workload', 'mdi-kubernetes'],
