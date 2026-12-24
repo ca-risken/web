@@ -1,5 +1,13 @@
 const en = {
   assetView: {
+    signals: {
+      internet_facing: 'Internet reachability',
+      exploitation: 'Exploitation',
+      automatable: 'Automatability',
+      environment: 'Environment',
+    },
+    savedRiskTag: 'Saved tag: {tag}',
+    riskTagUnknown: 'No positive evidence (does not imply safe or private)',
     riskAggregationPaused:
       'Risk information aggregation is temporarily paused.',
     loading: 'Loading assets…',
@@ -7,6 +15,12 @@ const en = {
       'Loading may take longer with many findings. Narrow the score range to load results faster.',
     riskInformation: 'Risk information',
     riskLabels: {
+      environment_prod: 'Production (inferred from name)',
+      environment_stg: 'Staging (inferred from name)',
+      environment_dev: 'Development (inferred from name)',
+      environment_test: 'Test (inferred from name)',
+
+      automatable: 'Exploitation automation: assessed as possible',
       kev: 'Exploitation: listed in KEV',
       internet: 'Public access settings detected',
       exploit: 'Exploitation: public exploit / PoC available',
