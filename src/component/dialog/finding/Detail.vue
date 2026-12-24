@@ -485,10 +485,20 @@
             >
               <p class="text-subtitle-1 font-weight-medium mb-3">
                 {{
-                  $t(`findingRemediation.${remediationRequest || 'generating'}`)
+                  $t(
+                    `findingRemediation.${
+                      remediationRequest ||
+                      (remediationSlow ? 'generatingSlow' : 'generating')
+                    }`
+                  )
                 }}
               </p>
-              <v-progress-linear indeterminate color="deep-purple" rounded />
+              <v-progress-linear
+                v-if="remediationRequest || !remediationSlow"
+                indeterminate
+                color="deep-purple"
+                rounded
+              />
             </div>
             <v-alert v-else-if="remediationError" type="error" variant="tonal">
               {{ remediationError }}
@@ -683,6 +693,7 @@ export default {
       remediationProposals: [],
       remediationProposalId: null,
       remediationError: '',
+      remediationSlow: false,
       remediationStatusLabels: {
         PENDING: 'findingRemediation.pending',
         SUCCEEDED: 'findingRemediation.generated',
@@ -753,10 +764,22 @@ export default {
   },
   watch: {
     async remediationPendingId(proposalId, _, onCleanup) {
+      this.remediationSlow = false
       if (!proposalId) return
       let cancelled = false
+      const createdAt = this.remediationProposal?.created_at
+      const elapsed = createdAt ? Math.max(0, Date.now() - createdAt * 1000) : 0
+      let slowTimer
+      if (elapsed >= 60000) {
+        this.remediationSlow = true
+      } else {
+        slowTimer = setTimeout(() => {
+          this.remediationSlow = true
+        }, 60000 - elapsed)
+      }
       onCleanup(() => {
         cancelled = true
+        clearTimeout(slowTimer)
       })
       const projectId = this.remediationProjectId
       try {
@@ -779,6 +802,8 @@ export default {
           this.remediationError = this.$t('findingRemediation.timeout')
       } catch (error) {
         if (!cancelled) this.showRemediationError(error, 'loadFailed')
+      } finally {
+        clearTimeout(slowTimer)
       }
     },
   },

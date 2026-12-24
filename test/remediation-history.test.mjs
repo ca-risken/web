@@ -111,3 +111,36 @@ test('polling updates the selected pending proposal when generation completes', 
 
   assert.deepEqual(dialog.remediationProposals, [completed])
 })
+
+test('pending proposals switch to the slow message after one minute and still receive results', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100000 })
+  const pending = {
+    remediation_proposal_id: 20,
+    status: 'PENDING',
+    created_at: 100,
+  }
+  const dialog = createDialog(async () => [pending])
+  dialog.remediationProposal = pending
+  let finishPoll
+  dialog.getRemediationProposal = () =>
+    new Promise((resolve) => {
+      finishPoll = resolve
+    })
+  await dialog.openRemediation()
+
+  const poll = componentOptions.watch.remediationPendingId.call(
+    dialog,
+    20,
+    null,
+    () => {}
+  )
+  t.mock.timers.tick(59999)
+  assert.equal(dialog.remediationSlow, false)
+  t.mock.timers.tick(1)
+  assert.equal(dialog.remediationSlow, true)
+
+  const completed = { ...pending, status: 'SUCCEEDED' }
+  finishPoll(completed)
+  await poll
+  assert.deepEqual(dialog.remediationProposals, [completed])
+})

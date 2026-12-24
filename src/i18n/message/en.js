@@ -88,7 +88,10 @@ const en = {
     pending: 'Generating',
     failedStatus: 'Failed',
     title: 'AI remediation proposal',
-    generating: 'Generating a remediation proposal',
+    generating:
+      'Generating a remediation proposal. You can close this window while generation continues. Check the history for the result.',
+    generatingSlow:
+      'Generation is taking longer than expected. You can check the history later.',
     generated: 'Generated',
     summary: 'Summary',
     currentState: 'Verified current state',

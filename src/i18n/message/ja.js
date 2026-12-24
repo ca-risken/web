@@ -87,7 +87,9 @@ const ja = {
     pending: '生成中',
     failedStatus: '生成失敗',
     title: 'AI修復提案',
-    generating: '修復提案を生成しています',
+    generating:
+      '修復提案を生成しています。画面を閉じても生成は続きます。結果は履歴から確認できます。',
+    generatingSlow: '生成に時間がかかっています。あとで履歴から確認できます。',
     generated: '生成完了',
     summary: 'サマリ',
     currentState: '確認した現在の状態',
