@@ -92,14 +92,28 @@
           />
         </div>
       </template>
-      <template v-slot:[`item.risk_information`]>
-        <span
-          class="risk-empty"
-          :title="$t('assetView.riskAggregationPaused')"
-          :aria-label="$t('assetView.riskAggregationPaused')"
-          tabindex="0"
-          >-</span
-        >
+      <template v-slot:[`item.risk_information`]="{ item }">
+        <div class="risk-icons">
+          <v-tooltip
+            v-for="(icon, signal) in riskSignals"
+            :key="signal"
+            location="top"
+          >
+            <template #activator="{ props }">
+              <v-icon
+                v-bind="props"
+                :color="assetRiskColor(assetTagRisk(item.raw, signal)?.value)"
+                size="18"
+                :aria-label="savedRiskLabel(item.raw, signal)"
+                role="img"
+                aria-hidden="false"
+                tabindex="0"
+                >{{ icon }}</v-icon
+              >
+            </template>
+            {{ savedRiskLabel(item.raw, signal) }}
+          </v-tooltip>
+        </div>
       </template>
       <template v-slot:[`item.finding_count`]="{ item }">
         <span class="asset-count">{{
@@ -309,6 +323,7 @@
   </div>
 </template>
 <script>
+import { assetTagRisk, assetRiskColor } from '@/lib/assetRiskTags'
 import { mergeProps } from 'vue'
 import FindingPackageList from './FindingPackageList.vue'
 import FindingTable from './FindingTable.vue'
@@ -335,6 +350,12 @@ export default {
     organizationMode: Boolean,
   },
   data: () => ({
+    riskSignals: {
+      internet_facing: 'mdi-earth',
+      exploitation: 'mdi-bug-outline',
+      automatable: 'mdi-robot-outline',
+      environment: 'mdi-server',
+    },
     openingRisk: null,
     page: 1,
     itemsPerPage: 20,
@@ -384,6 +405,22 @@ export default {
     this.sequence++
   },
   methods: {
+    assetTagRisk,
+    assetRiskColor,
+    savedRiskLabel(asset, signal) {
+      const stored = assetTagRisk(asset, signal)
+      if (!stored)
+        return (
+          this.$t('assetView.signals.' + signal) +
+          ': ' +
+          this.$t('assetView.riskTagUnknown')
+        )
+      return (
+        this.$t('assetView.riskLabels.' + stored.label) +
+        ' — ' +
+        this.$t('assetView.savedRiskTag', { tag: stored.tag })
+      )
+    },
     hasSCC(asset) {
       return (asset.data_sources || []).includes('google:scc')
     },

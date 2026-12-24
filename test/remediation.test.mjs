@@ -123,7 +123,7 @@ const assetSource = assetDescriptor.script.content.replace(
 const { default: assetComponent } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(
-      'const mergeProps = (...args) => Object.assign({}, ...args); const FindingPackageList = {}, FindingTable = {}, BottomSnackBar = {}, VDataTableServer = {};\n' +
+      'const assetTagRisk = () => null, assetRiskColor = () => "grey-lighten-1"; const mergeProps = (...args) => Object.assign({}, ...args); const FindingPackageList = {}, FindingTable = {}, BottomSnackBar = {}, VDataTableServer = {};\n' +
         assetSource
     ).toString('base64')
 )

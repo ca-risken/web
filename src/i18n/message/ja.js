@@ -1,11 +1,25 @@
 const ja = {
   assetView: {
-    riskAggregationPaused: 'リスク情報の集計は一時停止しています。',
+    signals: {
+      internet_facing: 'インターネット到達性',
+      exploitation: '悪用状況',
+      automatable: '悪用の自動化',
+      environment: '環境',
+    },
+    savedRiskTag: '保存済みタグ：{tag}',
+    riskTagUnknown: '根拠未確認（安全・非公開を意味しません）',
+    riskAggregationPaused: 'アセスメント情報の集計は一時停止しています。',
     loading: 'アセットを読み込んでいます…',
     loadingHint:
       'Findingが多い場合は時間がかかります。スコアを絞り込むと、より早く表示できます。',
-    riskInformation: 'リスク情報',
+    riskInformation: 'アセスメント情報',
     riskLabels: {
+      environment_prod: '本番（名前からの推定）',
+      environment_stg: 'ステージング（名前からの推定）',
+      environment_dev: '開発（名前からの推定）',
+      environment_test: 'テスト（名前からの推定）',
+
+      automatable: '悪用の自動化：可能と判定',
       kev: '悪用情報：KEV 掲載あり',
       internet: 'インターネット公開設定あり',
       exploit: '悪用情報：公開 Exploit／PoC あり',
