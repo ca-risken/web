@@ -415,11 +415,7 @@ export default {
           ': ' +
           this.$t('assetView.riskTagUnknown')
         )
-      return (
-        this.$t('assetView.riskLabels.' + stored.label) +
-        ' — ' +
-        this.$t('assetView.savedRiskTag', { tag: stored.tag })
-      )
+      return this.$t('assetView.riskLabels.' + stored.label)
     },
     hasSCC(asset) {
       return (asset.data_sources || []).includes('google:scc')

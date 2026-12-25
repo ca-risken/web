@@ -6,7 +6,6 @@ const ja = {
       automatable: '悪用の自動化',
       environment: '環境',
     },
-    savedRiskTag: '保存済みタグ：{tag}',
     riskTagUnknown: '根拠未確認（安全・非公開を意味しません）',
     riskAggregationPaused: 'アセスメント情報の集計は一時停止しています。',
     loading: 'アセットを読み込んでいます…',

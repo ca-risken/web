@@ -6,7 +6,6 @@ const en = {
       automatable: 'Automatability',
       environment: 'Environment',
     },
-    savedRiskTag: 'Saved tag: {tag}',
     riskTagUnknown: 'No positive evidence (does not imply safe or private)',
     riskAggregationPaused:
       'Assessment information aggregation is temporarily paused.',
